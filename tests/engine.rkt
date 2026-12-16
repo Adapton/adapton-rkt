@@ -38,3 +38,21 @@
                 (lambda ()
                   (define t (thunk 'cycle (lambda () (force t))))
                   (force t))))))
+
+(module+ test
+  (for ([log? '(#f #t)])
+    (call-with-adapton
+     (lambda ()
+       (define c (cell 'x 10))
+       (check-exn #rx"switch between cell and thunk" (lambda () (thunk 'x values 10)))
+       (check-equal? (get c) 10)
+       (define t (thunk 't values 42))
+       (check-exn #rx"switch between cell and thunk" (lambda () (put! (cell-at 't) 11)))
+       (check-equal? (force t) 42))
+     #:history? log?)
+    (check-exn #rx"replace active thunk"
+               (lambda ()
+                 (call-with-adapton
+                  (lambda ()
+                    (force (thunk 'self (lambda () (thunk 'self values 1)))))
+                  #:history? log?)))))

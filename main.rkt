@@ -127,10 +127,14 @@
 (define (allocate! x key body [poke? #f])
   (define t (tick!))
   (define old (hash-ref (graph-nodes (g)) x #f))
-  (define same? (and old (eq? (not body) (not (node-body old))) (equal? key (node-key old))))
+  (when (and old (not (eq? (not body) (not (node-body old)))))
+    (raise-arguments-error 'adapton "cannot switch between cell and thunk" "name" x))
+  (define same? (and old (equal? key (node-key old))))
   (define n (if same? old (node (id x t) key (space) body #f null)))
   (unless same?
     (when old
+      (when (for/or ([f (in-list (stack))]) (equal? x (car (frame-id f))))
+        (raise-arguments-error 'adapton "cannot replace active thunk" "name" x))
       (for ([e (in-list (readers x))]
             #:when (and (equal? "put" (edge-kind e)) (not (holds? e n))
                         (ormap (lambda (f) (equal? (frame-id f) (edge-src e))) (stack))))
@@ -215,7 +219,7 @@
     (error 'force "cyclic demand for ~a" (car (node-id n))))
   (define result
     (parameterize ([stack (cons f (stack))] [space (node-space n)])
-      ((node-body n))))
+      (call-with-continuation-barrier (node-body n))))
   (define end (tick!))
   (set-node-result! n (cons end result))
   (set-node-trace! n (reverse (frame-trace f)))
