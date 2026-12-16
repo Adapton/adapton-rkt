@@ -36,6 +36,16 @@ With history enabled, `(history)` returns a JSON expression and
 not currently provide graph collection, projected force or wall-clock
 profiling. History retains all records until the end of the run.
 
+## Install v0.1.0
+
+This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+
+Install the tagged collection and load it with `(require adapton)`.
+
+```sh
+raco pkg install --auto --name adapton 'https://github.com/Adapton/adapton-rkt.git#v0.1.0'
+```
+
 ## Crossover plots
 
 For 32,768 values and 16 edits, the DCG ran 2.67× as fast as repeated sorting for **full output**
