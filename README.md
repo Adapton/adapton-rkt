@@ -1,5 +1,10 @@
 # adapton-rkt
 
+This initial implementation targets standard v3. CI pins the last v3
+commit because the upstream default branch now requires two new sorts.
+For the checks below, use the pinned tree after cloning the standard
+with `git -C ../consensus checkout "$(cat consensus-ref)"`.
+
 Named, demand-driven incremental computation for Racket. Install this
 checkout with `raco pkg install --auto --name adapton --link "$PWD"`.
 
@@ -45,7 +50,7 @@ python3 tests/check.py ../consensus
 ```
 
 Tested with Racket 8.16 and standard v3 at
-`f881020037601a828ae92e771eff4e083b126b15`. CI tracks the branch in
+`c405797dc6774463b06d627e6d7510222609516a`. CI tracks the ref in
 `consensus-ref`. The adapter supplies each experiment's inputs to the
 Racket driver and selects Racket in the upstream comparison module in
 memory. The upstream checker verifies the outputs against fresh computation
