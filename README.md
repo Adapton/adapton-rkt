@@ -40,12 +40,13 @@ profiling. History retains all records until the end of the run.
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
+git -C ../consensus checkout c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87
 raco test tests/engine.rkt
 python3 tests/check.py ../consensus
 ```
 
-Tested with Racket 8.16 and standard v3 at
-`f881020037601a828ae92e771eff4e083b126b15`. CI tracks the branch in
+Tested with Racket 8.16 and standard v4 at
+`c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87`. CI tracks the branch in
 `consensus-ref`. The adapter supplies each experiment's inputs to the
 Racket driver and selects Racket in the upstream comparison module in
 memory. The upstream checker verifies the outputs against fresh computation
@@ -54,8 +55,20 @@ does not read the standard. Append experiment names to select a subset.
 
 The experimental modules cover balanced chunk merge sort, the small
 type-checking language with projected hash-trie lookups, and list-tree
-conversion with edits to either representation. Algorithms adapted to
+conversion with edits to either representation, with and without sorting. Algorithms adapted to
 Racket from [adapton-ml](https://github.com/Adapton/adapton-ml),
 [adapton-hs](https://github.com/Adapton/adapton-hs) and the
 [consensus drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
+
+## Consensus v4
+
+The six workloads include the original balanced merge sort. In
+`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
+chunk and lazily merges the two streams at each separator. Both modes
+apply the same 24 edits. One edits the input tree directly and the other
+edits the list that feeds it. The checker compares all 25 outputs per
+mode, the full normalized history, span placement and operation counts.
+
+CI follows `consensus-ref`. While that checkout is v3, a second step
+checks the two new experiments at the pinned v4 revision above.

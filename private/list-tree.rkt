@@ -28,19 +28,22 @@
 (define (append-rest x y) (append-stream (force (more-next x)) y))
 (define (append-stream x y)
   (if x (more (more-s x) (more-chunk x) (thunk (more-s x) append-rest x y)) y))
-(define (reduce t nil)
+(define (reduce t nil sort-k)
   (match t
     [#f #f]
-    [(leaf s xs) (more s xs nil)]
-    [(fork s _ _) (memo s reduce-gap t nil)]))
-(define (reduce-gap t nil)
-  (define a (reduce (get (fork-left t)) nil))
-  (define b (reduce (get (fork-right t)) nil))
-  (within-space (call-name "append" (fork-s t)) (append-stream a b)))
-(define (out-tree tree root nil)
+    [(leaf s xs) (if sort-k (memo (call-name "chunkSort" s) sort-leaf s xs nil)
+                     (more s xs nil))]
+    [(fork s _ _) (memo s reduce-gap t nil sort-k)]))
+(define (reduce-gap t nil sort-k)
+  (define a (reduce (get (fork-left t)) nil sort-k))
+  (define b (reduce (get (fork-right t)) nil sort-k))
+  (if sort-k
+      (within-space (call-name "cmerge" (fork-s t)) (merge-streams a 0 b 0 sort-k nil))
+      (within-space (call-name "append" (fork-s t)) (append-stream a b))))
+(define (out-tree tree root nil sort-k)
   (within-space "outputTree"
     (define t (if root (get root) (force tree)))
-    (output (and t (reduce (get t) nil)))))
+    (output (and t (reduce (get t) nil sort-k)))))
 
 ;; Joining keeps the higher separator, moving the suffix of the deleted
 ;; chunk to the final leaf on the left.
@@ -81,14 +84,16 @@
              [else (replace (cdr path) (fork-right (cadar path)))])])))
 (define (list-experiment ex out)
   (define n (hash-ref ex 'n))
+  (define mode (hash-ref ex 'mode))
+  (define sort-k (and (member mode '("sort-tree" "sort-list")) (hash-ref ex 'k)))
   (define h (build (random-input n (hash-ref ex 'seed))))
   (define nil (thunk "(nilChunks)" empty-stream))
   (define tree (thunk "InTree" input-tree (hash-ref ex 'k) h))
   (define root
     (timed "inputTree" (lambda ()
                          (define t (force tree))
-                         (and (equal? "tree" (hash-ref ex 'mode)) (cell "treeRoot" t)))))
-  (define result (thunk "OutTree" out-tree tree root nil))
+                         (and (member mode '("tree" "sort-tree")) (cell "treeRoot" t)))))
+  (define result (thunk "OutTree" out-tree tree root nil sort-k))
   (define (observe span) (out (read-tree (timed span (lambda () (force result))) peek)))
   (observe "outputTree")
   (define prev (build-vector n sub1))

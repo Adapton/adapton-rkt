@@ -9,7 +9,7 @@
     (match (hash-ref ex 'name)
       ["mergesort" sort-experiment]
       ["typecheck" type-experiment]
-      [(or "listtree-tree" "listtree-list") list-experiment]))
+      [(or "listtree-tree" "listtree-list" "mergesort-tree" "mergesort-list") list-experiment]))
   (call-with-adapton
    (lambda ()
      (experiment ex out)
