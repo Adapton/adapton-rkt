@@ -38,7 +38,7 @@ profiling. History retains all records until the end of the run.
 
 ## Install v0.1.0
 
-This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+The original release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
 
 Install the tagged collection and load it with `(require adapton)`.
 
@@ -115,12 +115,12 @@ The plot script regenerates the SVGs and prints the replacement table rows.
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout 13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b
+git -C ../consensus checkout "$(cat consensus-ref)"
 raco test tests/engine.rkt
 python3 tests/check.py ../consensus
 ```
 
-Tested with Racket 8.16 and standard v4 at
+Initial validation used Racket 8.16 and standard v4 at
 `13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b`. CI tracks the ref in
 `consensus-ref`. The adapter supplies each experiment's inputs to the
 Racket driver and selects Racket in the upstream comparison module in
@@ -136,7 +136,12 @@ Racket from [adapton-ml](https://github.com/Adapton/adapton-ml),
 [consensus drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
 
-## Consensus v4
+## Consensus v6
+
+CI checks all eight manifest experiments and 155 general-chunking histories
+covering 4,499 demands. The native engine runs the rename, scope and grid
+programs supplied by the pinned consensus checkout. The checker compares
+outputs and histories independently. Timing has no pass threshold.
 
 Version 4 checks five experiments. The two tree-based sorts replace the
 original linear-scan merge sort, which remains available for v3. In
@@ -145,6 +150,3 @@ chunk and lazily merges the two streams at each separator. Both modes
 apply the same 24 edits. One edits the input tree directly and the other
 edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
-
-CI follows `consensus-ref`. It requires v4 and verifies all five
-experiment names and modes before comparing results.
