@@ -56,3 +56,20 @@
                   (lambda ()
                     (force (thunk 'self (lambda () (thunk 'self values 1)))))
                   #:history? log?)))))
+
+(module+ test
+  (require (submod adapton diagnostics))
+  (test-case "a quiet sibling retains only its current reader"
+    (call-with-adapton
+     (lambda ()
+       (define x (cell 'x 0))
+       (define y (cell 'y 0))
+       (define total (thunk 'sum (lambda () (+ (get x) (get y)))))
+       (define root (thunk 'root (lambda () (force total))))
+       (check-equal? (force root) 0)
+       (for ([i (in-range 1 101)])
+         (put! x (modulo i 2))
+         (check-equal? (force root) (modulo i 2))
+         (check-equal? (reader-count) 3))
+       (put! y 7)
+       (check-equal? (force root) 7)))))

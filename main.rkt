@@ -239,3 +239,8 @@
   (define (bump! x delta)
     (define old (hash-ref (graph-nodes (g)) x #f))
     (allocate! x (+ delta (if old (node-key old) 0)) #f #t)))
+
+(module+ diagnostics
+  (provide reader-count)
+  (define (reader-count)
+    (for/sum ([es (in-hash-values (graph-readers (g)))]) (length es))))
