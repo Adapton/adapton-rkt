@@ -36,14 +36,12 @@ With history enabled, `(history)` returns a JSON expression and
 not currently provide graph collection, projected force or wall-clock
 profiling. History retains all records until the end of the run.
 
-## Install v0.1.0
+## Install from source
 
-The original release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
-
-Install the tagged collection and load it with `(require adapton)`.
+Install the collection and load it with `(require adapton)`.
 
 ```sh
-raco pkg install --auto --name adapton 'https://github.com/Adapton/adapton-rkt.git#v0.1.0'
+raco pkg install --auto --name adapton 'https://github.com/Adapton/adapton-rkt.git'
 ```
 
 ## Crossover plots
@@ -77,7 +75,7 @@ crossover through edit 16. The last four columns are total milliseconds at edit 
 This [benchmark](bench/) uses a balanced merge tree with 256-value leaves.
 It follows the [Rust crossover plots](https://github.com/Adapton/adapton-rs#crossover-plots)
 in presentation. The fixed blocks and point replacements differ from report 94
-and the v4 consensus experiments. Prefix comparisons combine reduced demand
+and the shared consensus experiments. Prefix comparisons combine reduced demand
 and reuse. Only the full-output comparison asks both strategies for the same result.
 
 <details>
@@ -98,7 +96,6 @@ recurrence (multiplier 48271). Edit i, starting at zero, writes −i−1 to
 block (11 + 37i) modulo the block count. The 10% demand rounds down.
 [Raw nanoseconds](bench/samples.csv) include runtime and GC noise.
 
-
 Measured on a shared Linux Xeon Platinum 8573C host with Racket CS 8.16.
 Use these results for comparisons within this port. Near ties can change
 across runs. From the repository root, with Python 3.12 available, run
@@ -113,6 +110,15 @@ The plot script regenerates the SVGs and prints the replacement table rows.
 
 ## Reproduce the consensus checks
 
+CI uses [`consensus-ref`](consensus-ref) to select the [adapton-consensus](https://github.com/Adapton/adapton-consensus) checkout.
+Run the shared experiments with that checkout to reproduce the check. The checker compares
+outputs with fresh computations and normalized DCG histories with the standard.
+Timing and crossover points are measured separately.
+
+This port is a **Secondary** member. Once the Core implementations agree on a change,
+Secondary ports can advance independently by updating their reference and rerunning the checks.
+See the [adoption process](https://github.com/Adapton/adapton-consensus/blob/main/WORKFLOW.md) and [member status](https://github.com/Adapton/adapton-consensus/blob/main/members.json).
+
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
 git -C ../consensus checkout "$(cat consensus-ref)"
@@ -120,9 +126,7 @@ raco test tests/engine.rkt
 python3 tests/check.py ../consensus
 ```
 
-Initial validation used Racket 8.16 and standard v4 at
-`13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b`. CI tracks the ref in
-`consensus-ref`. The adapter supplies each experiment's inputs to the
+The adapter supplies each experiment's inputs to the
 Racket driver and selects Racket in the upstream comparison module in
 memory. The upstream checker verifies the outputs against fresh computation
 and compares the normalized histories, including span counts. The driver
@@ -135,18 +139,3 @@ Racket from [adapton-ml](https://github.com/Adapton/adapton-ml),
 [adapton-hs](https://github.com/Adapton/adapton-hs) and the
 [consensus drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
-
-## Consensus v6
-
-CI checks all eight manifest experiments and 155 general-chunking histories
-covering 4,499 demands. The native engine runs the rename, scope and grid
-programs supplied by the pinned consensus checkout. The checker compares
-outputs and histories independently. Timing has no pass threshold.
-
-Version 4 checks five experiments. The two tree-based sorts replace the
-original linear-scan merge sort, which remains available for v3. In
-`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
-chunk and lazily merges the two streams at each separator. Both modes
-apply the same 24 edits. One edits the input tree directly and the other
-edits the list that feeds it. The checker compares all 25 outputs per
-mode, the full normalized history, span placement and operation counts.
