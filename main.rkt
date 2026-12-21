@@ -2,11 +2,11 @@
 (require racket/list racket/match json)
 (provide call-with-adapton within-space call-name
          cell cell? cell-at put! get get-at peek
-         thunk thunk? force memo timed history write-history)
+         thunk thunk? force memo timed counts-v8 reset-counts! checkpoint! history write-history)
 
 ;; Each dynamic extent owns a graph. Handles are names, independent of
 ;; versions. A frame accumulates the edges of just one body evaluation.
-(struct graph (nodes readers clock serial counts history) #:mutable)
+(struct graph (nodes readers clock serial counts history baselines pending event-count) #:mutable)
 (struct frame (id trace) #:mutable)
 (struct location (name) #:transparent)
 (struct delayed (name) #:transparent)
@@ -18,9 +18,9 @@
 (define space (make-parameter #f))
 (define stack (make-parameter '()))
 (define (g) (or (current-graph) (error 'adapton "outside call-with-adapton")))
-(define (call-with-adapton proc #:history? [logging? #f])
-  (parameterize ([current-graph (graph (make-hash) (make-hash) 0 1000 (make-vector 6 0)
-                                      (and logging? (make-hasheq)))]
+(define (call-with-adapton proc #:history? [logging? #f] #:counts? [counting? #t])
+  (parameterize ([current-graph (graph (make-hash) (make-hash) 0 1000 (and (or logging? counting?) (make-vector 10 0))
+                                      (and logging? (make-hasheq)) (and logging? (make-hash)) #f 0)]
                  [space #f] [stack null])
     (proc)))
 (define (call-name a b) (if a (format "~a(~a)" a b) (format "~a" b)))
@@ -29,11 +29,14 @@
 (define (cell-at name) (location (format "~a" name)))
 (define (lookup name) (hash-ref (graph-nodes (g)) name))
 (define (now) (graph-clock (g)))
-(define (tick!) (set-graph-clock! (g) (add1 (now))) (now))
+(define (tick!) (when (logging?) (set-graph-pending! (g) #f)) (set-graph-clock! (g) (add1 (now))) (now))
 (define (count! i)
   (define v (graph-counts (g)))
-  (vector-set! v i (add1 (vector-ref v i))))
-(define (counts) (vector->list (graph-counts (g))))
+  (when v (vector-set! v i (add1 (vector-ref v i)))))
+(define (counts-v8)
+  (if (graph-counts (g)) (vector->list (graph-counts (g))) (make-list 10 0)))
+(define (reset-counts!) (when (graph-counts (g)) (vector-fill! (graph-counts (g)) 0)))
+(define (counts) (take (counts-v8) 6))
 (define (logging?) (graph-history (g)))
 (define (tracking?) (or (logging?) (pair? (stack))))
 (define (id x m) (list x "Now" m))
@@ -45,11 +48,15 @@
 (define (record! key item)
   (hash-update! (logging?) key (lambda (items) (cons (hash-set item 'metaTime (now)) items)) null))
 (define (history)
-  (for/hasheq ([k '(events nodes edges)])
+  (for/hasheq ([k (if (and (logging?) (hash-has-key? (logging?) 'checkpoints))
+                      '(events nodes edges checkpoints) '(events nodes edges))])
     (values k (if (logging?) (reverse (hash-ref (logging?) k null)) null))))
 (define (write-history [port (current-output-port)]) (write-json (history) port))
 (define (event! type . fields)
-  (when (logging?) (record! 'events (apply hasheq 'type type fields))))
+  (when (logging?)
+    (set-graph-pending! (g) #f)
+    (set-graph-event-count! (g) (add1 (graph-event-count (g))))
+    (record! 'events (apply hasheq 'type type fields))))
 (define (edge-event! type e) (event! type 'edgeId (edge-id e)))
 (define (node-event! type n) (event! type 'nodeId (node-id n)))
 (define (show v) (format "~s" v))
@@ -97,6 +104,7 @@
   (hash-update! (graph-readers (g)) (car (edge-dst e)) (lambda (es) (remq e es)))
   (edge-event! "removeEdge" e))
 (define (mark! e b)
+  (unless (eq? (edge-src e) top) (count! (if b 6 7)))
   (set-edge-dirty?! e b)
   (edge-event! (if b "edgeSignaled" "edgeAligned") e)
   (log-edge! e))
@@ -170,7 +178,36 @@
   (delayed x))
 (define (memo name f . args) (force (apply thunk name f args)))
 (define (force t)
-  (begin0 (demand (lookup (delayed-name t)) #f) (count! 2)))
+  (begin0 (demand (lookup (delayed-name t)) #f)
+    (count! 2)
+    (when (and (logging?) (null? (stack))) (set-graph-pending! (g) t))))
+
+;; Save the immutable stored observations, never mutable node records.
+(struct observation (id value ready?))
+(define (checkpoint! t)
+  (when (logging?)
+    (unless (and (thunk? t) (null? (stack)) (equal? t (graph-pending (g))))
+      (error 'checkpoint! "expected the last completed outer demand"))
+    (set-graph-pending! (g) #f)
+    (define name (delayed-name t))
+    (define prior (hash-ref (graph-baselines (g)) name #f))
+    (define current (make-hash))
+    (define rows
+      (for/list ([(x n) (in-hash (graph-nodes (g)))])
+        (define prev (and prior (hash-ref (cdr prior) x #f)))
+        (define ready? (or (not (node-body n)) (node-result n)))
+        (define value (if (node-body n) (and ready? (cdr ready?)) (node-key n)))
+        (hash-set! current x (observation (node-id n) value (and ready? #t)))
+        (hasheq 'before (if prev (observation-id prev) 'null) 'after (node-id n)
+                'kind (if (node-body n) "result" "cell")
+                'relation (cond [(not ready?) "unevaluated"] [(not prev) "new"]
+                                [(not (observation-ready? prev)) "unknown"]
+                                [(equal? (observation-value prev) value) "same"] [else "changed"]))))
+    (define end (graph-event-count (g)))
+    (define cp (hasheq 'eventCount end 'previousEventCount (if prior (car prior) 'null)
+                       'root (node-id (lookup name)) 'comparisons rows))
+    (hash-set! (graph-baselines (g)) name (cons end current))
+    (hash-update! (logging?) 'checkpoints (lambda (xs) (cons cp xs)) null)))
 
 ;; A recursive repair updates the same edge. Save its earlier observation
 ;; before descending so an unchanged result can stop propagation.
@@ -178,6 +215,7 @@
   (define (check e)
     (define target (lookup (car (edge-dst e))))
     (define before (edge-seen e))
+    (when (edge-dirty? e) (count! 9))
     (cond [(not (edge-dirty? e)) #t]
           [(if (equal? (edge-kind e) "force")
                (and (node-body target) (equal? before (demand target e))
@@ -201,7 +239,7 @@
         [else
          (node-event! "repairBegin" n)
          (cond [(repair! (node-trace n))
-                (event! "repairEnd" 'nodeId nid 'outcome "aligned") (hit)]
+                (count! 8) (event! "repairEnd" 'nodeId nid 'outcome "aligned") (hit)]
                [else
                 (for-each unlink! (node-trace n))
                 (set-node-trace! n null)

@@ -139,3 +139,15 @@ Racket from [adapton-ml](https://github.com/Adapton/adapton-ml),
 [adapton-hs](https://github.com/Adapton/adapton-hs) and the
 [consensus drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
+
+## Measuring repairs and recording checkpoints
+
+In a fresh `call-with-adapton`, use `(counts-v8)` to read the ten
+[standard v8 counters](https://github.com/Adapton/adapton-consensus/blob/v8/standard/counts-v8.md).
+Use `(reset-counts!)` between windows. For timing alone pass `#:counts? #f`.
+History mode (`#:history? #t`) always counts. The existing timed events keep six fields.
+
+In history mode call `(checkpoint! root)` immediately after `(force root)`.
+The optional `checkpoints` array in `(history)` compares all stored values
+with the last capture for that root. Keep stored values immutable.
+Run `python3 tests/v8.py ../consensus` with the standard checked out at v8.
