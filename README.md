@@ -1,5 +1,7 @@
 # adapton-rkt
 
+[Run the type checker and explore the experiment drivers](EXAMPLES.md)
+
 Named, demand-driven incremental computation for Racket. Install this
 checkout with `raco pkg install --auto --name adapton --link "$PWD"`.
 
