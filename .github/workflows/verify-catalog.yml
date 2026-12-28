@@ -1,0 +1,29 @@
+name: Verify Racket catalog release
+on:
+  push:
+    branches: [release/verify-catalog-v0.2.0]
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify catalog revision
+        run: |
+          for attempt in {1..12}; do
+            curl -fsSL --retry 3 https://pkgs.racket-lang.org/pkg/adapton-rkt.json | jq '{source,checksum,last_checked: ."last-checked"}' | tee package.json
+            if test "$(jq -r .checksum package.json)" = "4832851912322f4c4adf1e6b49282f94fbf4e198"; then break; fi
+            sleep 45
+          done
+          test "$(jq -r .checksum package.json)" = "4832851912322f4c4adf1e6b49282f94fbf4e198"
+      - uses: Bogdanp/setup-racket@v1.14
+        with:
+          version: '8.16'
+          distribution: full
+      - name: Install the public package and test Standing
+        run: |
+          raco pkg install --auto adapton-rkt
+          raco pkg show --full-checksum adapton-rkt
+          racket -e '(require adapton) (void make-standing-group observe! release! stabilize! observer-value)'
+          raco setup -nxiID --check-pkg-deps --pkgs adapton-rkt
+          raco test --jobs 2 --drdr --package adapton-rkt
