@@ -1,6 +1,7 @@
 #lang racket/base
 (require racket/list racket/match json)
-(provide call-with-adapton within-space call-name
+(provide make-standing-group observe! stabilize! observer-value release!
+         call-with-adapton within-space call-name
          cell cell? cell-at put! get get-at peek
          thunk thunk? force memo timed counts-v8 reset-counts! checkpoint! history write-history)
 
@@ -277,3 +278,35 @@
   (define (bump! x delta)
     (define old (hash-ref (graph-nodes (g)) x #f))
     (allocate! x (+ delta (if old (node-key old) 0)) #f #t)))
+
+;; v9. Keep editor registrations out of the graph. Newest first internally.
+(struct standing-group (owner [live #:mutable]))
+(struct observer (group [root #:mutable]))
+
+(define (make-standing-group) (standing-group (g) null))
+(define (editor! who group)
+  (unless (and (eq? (g) (standing-group-owner group)) (null? (stack)))
+    (error who "expected the editor in the original session")))
+
+(define (observe! group root)
+  (editor! 'observe! group)
+  (force root)
+  (define handle (observer group root))
+  (set-standing-group-live! group (cons handle (standing-group-live group)))
+  handle)
+
+(define (stabilize! group)
+  (editor! 'stabilize! group)
+  (for ([handle (in-list (reverse (standing-group-live group)))])
+    (force (observer-root handle))))
+
+(define (observer-value handle)
+  (editor! 'observer-value (observer-group handle))
+  (force (or (observer-root handle) (error 'observer-value "released observer"))))
+
+(define (release! handle)
+  (define group (observer-group handle))
+  (editor! 'release! group)
+  (when (observer-root handle)
+    (set-standing-group-live! group (remq handle (standing-group-live group)))
+    (set-observer-root! handle #f)))
