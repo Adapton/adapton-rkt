@@ -31,8 +31,9 @@
         (list (reverse answers) rows (history)))))
    #:history? #t))
 
-(for ([plan (read-json)])
-  (match-define (list ex policy commands expected) plan)
-  (define actual (run ex commands #t))
-  (check-equal? (car actual) expected policy)
-  (check-equal? actual (run ex commands #f) policy))
+(module+ replay
+  (for ([plan (read-json)])
+    (match-define (list ex policy commands expected) plan)
+    (define actual (run ex commands #t))
+    (check-equal? (car actual) expected policy)
+    (check-equal? actual (run ex commands #f) policy)))

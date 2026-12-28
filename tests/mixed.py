@@ -54,4 +54,4 @@ def plans():
                 expected = [answers[i] for i, cmd in commands if cmd in ('panel', 'inspect')]
                 yield ex, policy, [cmd for _, cmd in commands], expected
 
-subprocess.run(['raco', 'test', here/'mixed.rkt'], input=json.dumps(list(plans())), text=True, check=True)
+subprocess.run(['raco', 'test', '-s', 'replay', here/'mixed.rkt'], input=json.dumps(list(plans())), text=True, check=True)

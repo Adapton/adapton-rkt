@@ -33,10 +33,11 @@ jobs:
       - working-directory: self
         shell: bash
         run: |
-          raco pkg install --auto --name adapton --link "$PWD"
-          raco test tests/engine.rkt
+          raco pkg install --auto --name adapton-rkt --link "$PWD"
+          raco setup -nxiID --check-pkg-deps --pkgs adapton-rkt
+          raco test --jobs 2 --drdr --package adapton-rkt
           python3 tests/v8.py ../consensus
-          STANDING_PLAN=$PWD/../consensus/experiments/standing/observer.json raco test tests/standing.rkt
+          STANDING_PLAN=$PWD/../consensus/experiments/standing/observer.json raco test -s replay tests/standing.rkt
           python3 tests/mixed.py ../consensus
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           racket -e '(require adapton) (void cell)'
