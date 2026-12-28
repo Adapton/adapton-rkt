@@ -1,7 +1,12 @@
 # adapton-rkt
 
-Named, demand-driven incremental computation for Racket. Install this
-checkout with `raco pkg install --auto --name adapton --link "$PWD"`.
+Named, demand-driven incremental computation for Racket. Release v0.2.0
+(package version 0.2) supports Adapton standard v9, including Standing Demand.
+
+Install with `raco pkg install --auto adapton-rkt` or update with
+`raco pkg update adapton-rkt`. The collection name is `adapton`.
+The legacy catalog package `Adapton` shares this collection name.
+Install only one of the two in a given scope.
 
 ```racket
 #lang racket/base
@@ -41,7 +46,7 @@ profiling. History retains all records until the end of the run.
 Install the collection and load it with `(require adapton)`.
 
 ```sh
-raco pkg install --auto --name adapton 'https://github.com/Adapton/adapton-rkt.git'
+raco pkg install --auto --name adapton-rkt 'https://github.com/Adapton/adapton-rkt.git#v0.2.0'
 ```
 
 ## Crossover plots

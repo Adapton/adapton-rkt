@@ -18,15 +18,16 @@
     [(list "first") (list (car (read-cell "published")))]
     [(list "wrap" x) (demand x)]
     [(list "observe" x y) (begin0 (demand x) (demand y))]))
-(call-with-adapton
- (lambda ()
-   (for ([line (in-list (file->lines (vector-ref args 0)))])
-     (match (string-split line)
-       [(list "cell" x vs ...) (cell x (map string->number vs))]
-       [(list "task" x op ...) (hash-set! tasks x (thunk x compute op))]
-       [(list "demand" x)
-        (define xs (demand x))
-        (when (equal? (vector-ref args 2) "on") (checkpoint! (hash-ref tasks x)))
-        (printf "OUT ~a\nCOUNTS ~a\n" (jsexpr->string xs) (jsexpr->string (counts-v8)))]))
-   (call-with-output-file (vector-ref args 1) write-history))
- #:history? #t)
+(module+ main
+  (call-with-adapton
+   (lambda ()
+     (for ([line (in-list (file->lines (vector-ref args 0)))])
+       (match (string-split line)
+         [(list "cell" x vs ...) (cell x (map string->number vs))]
+         [(list "task" x op ...) (hash-set! tasks x (thunk x compute op))]
+         [(list "demand" x)
+          (define xs (demand x))
+          (when (equal? (vector-ref args 2) "on") (checkpoint! (hash-ref tasks x)))
+          (printf "OUT ~a\nCOUNTS ~a\n" (jsexpr->string xs) (jsexpr->string (counts-v8)))]))
+     (call-with-output-file (vector-ref args 1) write-history))
+   #:history? #t))

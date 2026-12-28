@@ -77,3 +77,19 @@
        (check-equal? (hash-ref row 'relation)
                      (if (equal? (car (hash-ref row 'after)) "b") "unevaluated" "same"))))
    #:history? #t))
+
+(module+ test
+  (call-with-adapton
+   (lambda ()
+     (define x (cell "input" 20))
+     (define twice (thunk "double" (lambda () (* 2 (get x)))))
+     (define group (make-standing-group))
+     (define first (observe! group twice))
+     (define second (observe! group twice))
+     (put! x 21)
+     (release! first)
+     (stabilize! group)
+     (check-exn #rx"released observer" (lambda () (observer-value first)))
+     (check-equal? (observer-value second) 42)
+     (release! second)
+     (check-equal? (force twice) 42))))
