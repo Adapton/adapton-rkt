@@ -1,7 +1,7 @@
 #lang racket/base
 (require "../main.rkt" racket/match rackunit json)
 (define scripts
-  (hash-ref (call-with-input-file (vector-ref (current-command-line-arguments) 0) read-json)
+  (hash-ref (call-with-input-file (getenv "STANDING_PLAN") read-json)
             'scripts))
 
 (define (run steps auto? mode)

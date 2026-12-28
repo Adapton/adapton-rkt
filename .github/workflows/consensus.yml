@@ -36,7 +36,7 @@ jobs:
           raco pkg install --auto --name adapton --link "$PWD"
           raco test tests/engine.rkt
           python3 tests/v8.py ../consensus
-          raco test --arg ../consensus/experiments/standing/observer.json tests/standing.rkt
+          STANDING_PLAN=$PWD/../consensus/experiments/standing/observer.json raco test tests/standing.rkt
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           racket -e '(require adapton) (void cell)'
   tag:
