@@ -150,4 +150,10 @@ History mode (`#:history? #t`) always counts. The existing timed events keep six
 In history mode call `(checkpoint! root)` immediately after `(force root)`.
 The optional `checkpoints` array in `(history)` compares all stored values
 with the last capture for that root. Keep stored values immutable.
-Run `python3 tests/v8.py ../consensus` with the standard checked out at v8.
+Run `python3 tests/v8.py ../consensus` with the standard checked out at v9.
+
+## Standing Demand (v9)
+
+Within one `call-with-adapton`, use `(make-standing-group)` to create an editor group. `(observe! group root)` forces a thunk and returns a distinct handle. After a batch of edits, `(stabilize! group)` forces live registrations in order. `(observer-value handle)` forces immediately, even before stabilization. `(release! handle)` is idempotent. Reading a released handle raises an exception. Ordinary `force` remains available. Abandon the session after a root fails.
+
+[Replay](tests/standing.rkt) compares every command boundary in both [v9 scripts](https://github.com/Adapton/adapton-consensus/tree/v9/experiments/standing) to ordinary demands.
