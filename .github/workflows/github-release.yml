@@ -1,0 +1,30 @@
+name: Publish GitHub release v0.2.0
+on:
+  push:
+    branches: [release/github-v0.2.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the tested merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Adapton/adapton-rkt
+          TARGET: 4832851912322f4c4adf1e6b49282f94fbf4e198
+        run: |
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$TARGET"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Adapton standard v9 adds Standing Demand. Observe ordinary roots, stabilize live registrations after edits and release handles independently. Existing explicit demands remain available. This release also includes the v8 direct repair counters and per-root settled history checkpoints.
+          
+          Install with `raco pkg install --auto adapton-rkt` and use `(require adapton)`. The Racket package version is 0.2. The release separates external consensus fixtures from standalone package tests.
+          
+          [Verified test run](https://github.com/Adapton/adapton-rkt/actions/runs/52329546687)
+          NOTES
+          gh release create v0.2.0 --target "$TARGET" --title "adapton-rkt v0.2.0 · Adapton standard v9" --notes-file "$RUNNER_TEMP/notes.md"
+          test "$(gh api repos/$GH_REPO/commits/v0.2.0 --jq .sha)" = "$TARGET"
+          gh release view v0.2.0 --json url,isDraft,isPrerelease,targetCommitish
+      - name: Read public package catalog
+        run: |
+          curl -fsSL --retry 2 https://pkgs.racket-lang.org/pkg/adapton-rkt.json | jq '{source,checksum}'
